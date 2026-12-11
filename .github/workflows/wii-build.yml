@@ -37,7 +37,7 @@ jobs:
       - name: Build host tools
         working-directory: 240psuite/Wii/240pSuite/tools
         run: |
-          command -v gcc || (apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev zlib1g-dev)
+          apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev zlib1g-dev
           gcc -O2 -o cfile cfile.c -lz
 
       - name: Build Wii .dol
