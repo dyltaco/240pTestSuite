@@ -1,0 +1,46 @@
+             HV REGULATION (1/3)
+
+A thin white frame stays on screen as a fixed
+reference while the box inside it alternates
+between black and white.
+
+When the box turns white, beam current jumps. A
+CRT with weak high voltage or deflection
+regulation will change size ("breathe"), shift,
+lose focus or wobble. Watch the frame: on a well
+regulated display it should not move at all.
+
+The frame starts 5% in from each edge, which is
+inside the overscan of most CRTs. If a side is
+still hidden, use #GLeft#G and #GRight#G to change it.
+                                   #C(cont...)#C
+             HV REGULATION (2/3)
+
+#G$R/$L:#G  Box size, as a percentage of the area
+        inside the frame: full, 95 (default),
+        75, 50, 25 or 10%
+#GUp/Down:#G Flash rate  #GLeft/Right:#G Frame inset
+#G$A:#G    Switch between automatic flashing and
+        manual mode
+#G$X:#G    Manual mode: toggle the box black/white
+        Automatic mode: change the box level
+        (100, 75, 50, 25%)
+#G$Y:#G    Hide or show the status line
+
+Larger boxes are harder loads. Smaller boxes
+show the effect of a partly bright screen.
+                                   #C(cont...)#C
+             HV REGULATION (3/3)
+
+Things to look for when the box turns white:
+
+- The frame grows, shrinks or bows: poor high
+  voltage or deflection regulation.
+- The frame or box edges blur: focus voltage
+  sags with the high voltage.
+- Colored fringes appear: convergence moves.
+- The frame keeps moving for a moment after each
+  change: slow regulation recovery.
+
+#YSome breathing is normal on consumer sets.#Y
+Compare against a known good display.

@@ -1433,6 +1433,271 @@ void DrawOverscan()
 	return;
 }
 
+/*
+ * High Voltage Regulation
+ * A thin white reference frame stays on screen at all times while the
+ * interior alternates between full white and black. A CRT with poor
+ * high voltage or deflection regulation will visibly change size
+ * ("breathe"), shift, lose focus or wobble when the interior goes white.
+ */
+#define HVR_NUM_SIZES	6
+#define HVR_MAX_INSET	20
+#define HVR_NUM_RATES	6
+#define HVR_NUM_LEVELS	4
+
+void DrawHVRegulation()
+{
+	int			done = 0, text = 0, oldvmode = -1, showinfo = 1;
+	int			sizesel = 1, ratesel = 2, levelsel = 0;
+	int			inset = 5, manual = 0, boxwhite = 0, framecount = 0;
+	int			sizes[HVR_NUM_SIZES] = { 100, 95, 75, 50, 25, 10 };
+	int			rates[HVR_NUM_RATES] = { 120, 60, 30, 15, 8, 4 };
+	int			levels[HVR_NUM_LEVELS] = { 0xff, 0xbf, 0x80, 0x40 };
+	char		*levelnames[HVR_NUM_LEVELS] = { "100%", "75%", "50%", "25%" };
+	u32			pressed;
+	ImagePtr	back, line, box;
+	char		msg[100], ratename[20];
+
+	back = LoadImage(WHITEIMG, 1);
+	if(!back)
+		return;
+	line = LoadImage(WHITEIMG, 1);
+	if(!line)
+	{
+		FreeImage(&back);
+		return;
+	}
+	box = LoadImage(WHITEIMG, 1);
+	if(!box)
+	{
+		FreeImage(&line);
+		FreeImage(&back);
+		return;
+	}
+
+	SetTextureColor(back, 0x00, 0x00, 0x00);
+	SetTextureColor(line, 0xff, 0xff, 0xff);
+
+	msg[0] = '\0';
+	while(!done && !EndProgram)
+	{
+		int		fx, fy, fw, fh2, iw, ih, bw, bh;
+
+		if(oldvmode != vmode)
+		{
+			back->x = back->y = 0;
+			back->w = dW;
+			back->h = dH;
+			oldvmode = vmode;
+		}
+
+		/* reference frame, inset by a percentage of each axis so it */
+		/* lands in the same place in every video mode */
+		fx = (dW*inset)/100;
+		fy = (dH*inset)/100;
+		fw = dW - 2*fx;
+		fh2 = dH - 2*fy;
+
+		/* interior area inside the 1 pixel frame lines */
+		iw = fw - 2;
+		ih = fh2 - 2;
+
+		if(sizes[sizesel] == 100)
+		{
+			/* full: leave a small black gap so the frame stays visible */
+			int gap = dH > 300 ? 4 : 2;
+
+			bw = iw - 2*gap;
+			bh = ih - 2*gap;
+		}
+		else
+		{
+			bw = (iw*sizes[sizesel])/100;
+			bh = (ih*sizes[sizesel])/100;
+			/* same parity as the interior so margins are symmetric */
+			if((iw - bw) & 1)
+				bw--;
+			if((ih - bh) & 1)
+				bh--;
+		}
+		if(bw < 2)
+			bw = 2;
+		if(bh < 2)
+			bh = 2;
+		box->w = bw;
+		box->h = bh;
+		box->x = fx + 1 + (iw - bw)/2;
+		box->y = fy + 1 + (ih - bh)/2;
+
+		/* full cycle is white + black, field rate depends on the video mode */
+		sprintf(ratename, "%.2g Hz", (IsPAL ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
+
+		if(!manual)
+		{
+			framecount++;
+			if(framecount >= rates[ratesel])
+			{
+				framecount = 0;
+				boxwhite = !boxwhite;
+			}
+		}
+
+		if(boxwhite)
+			SetTextureColor(box, levels[levelsel], levels[levelsel], levels[levelsel]);
+		else
+			SetTextureColor(box, 0x00, 0x00, 0x00);
+
+		StartScene();
+
+		DrawImage(back);
+		DrawImage(box);
+
+		/* top */
+		line->x = fx; line->y = fy; line->w = fw; line->h = 1;
+		DrawImage(line);
+		/* bottom */
+		line->x = fx; line->y = fy + fh2 - 1; line->w = fw; line->h = 1;
+		DrawImage(line);
+		/* left */
+		line->x = fx; line->y = fy; line->w = 1; line->h = fh2;
+		DrawImage(line);
+		/* right */
+		line->x = fx + fw - 1; line->y = fy; line->w = 1; line->h = fh2;
+		DrawImage(line);
+
+		if(text && msg[0] != '\0')
+		{
+			DrawStringB(fx + 10, fy + 10, 0xff, 0xff, 0x00, msg);
+			text--;
+		}
+		else if(showinfo)
+		{
+			sprintf(msg, "Box %d%% %s %s %s", sizes[sizesel],
+				manual ? "Manual" : ratename,
+				levelnames[levelsel], boxwhite ? "[W]" : "[B]");
+			DrawStringB(fx + 10, fy + 10, 0xff, 0xff, 0x00, msg);
+			msg[0] = '\0';
+		}
+
+		EndScene();
+
+		ControllerScan();
+
+		pressed = Controller_ButtonsDown(0);
+
+		if (pressed & PAD_BUTTON_B)
+			done = 1;
+
+		if (pressed & PAD_BUTTON_START)
+		{
+			DrawMenu = 1;
+			HelpData = HVREGHELP;
+		}
+
+		/* box size */
+		if (pressed & PAD_TRIGGER_R)
+		{
+			sizesel++;
+			if(sizesel >= HVR_NUM_SIZES)
+				sizesel = 0;
+			sprintf(msg, "Box size: %d%%", sizes[sizesel]);
+			text = 60;
+		}
+
+		if (pressed & PAD_TRIGGER_L)
+		{
+			sizesel--;
+			if(sizesel < 0)
+				sizesel = HVR_NUM_SIZES - 1;
+			sprintf(msg, "Box size: %d%%", sizes[sizesel]);
+			text = 60;
+		}
+
+		/* flash rate */
+		if (pressed & PAD_BUTTON_UP)
+		{
+			if(ratesel < HVR_NUM_RATES - 1)
+				ratesel++;
+			framecount = 0;
+			sprintf(ratename, "%.2g Hz", (IsPAL ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
+			sprintf(msg, "Flash rate: %s", ratename);
+			text = 60;
+		}
+
+		if (pressed & PAD_BUTTON_DOWN)
+		{
+			if(ratesel > 0)
+				ratesel--;
+			framecount = 0;
+			sprintf(ratename, "%.2g Hz", (IsPAL ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
+			sprintf(msg, "Flash rate: %s", ratename);
+			text = 60;
+		}
+
+		/* frame inset in 1% steps, default 5% to clear typical overscan */
+		if (pressed & PAD_BUTTON_RIGHT)
+		{
+			if(inset < HVR_MAX_INSET)
+				inset++;
+			sprintf(msg, "Frame inset: %d%%", inset);
+			text = 60;
+		}
+
+		if (pressed & PAD_BUTTON_LEFT)
+		{
+			if(inset > 0)
+				inset--;
+			sprintf(msg, "Frame inset: %d%%", inset);
+			text = 60;
+		}
+
+		/* automatic flashing / manual toggle */
+		if (pressed & PAD_BUTTON_A)
+		{
+			if(!manual)
+			{
+				manual = 1;
+				sprintf(msg, "Manual: press X to toggle box");
+			}
+			else
+			{
+				manual = 0;
+				framecount = 0;
+				sprintf(msg, "Automatic flashing");
+			}
+			text = 60;
+		}
+
+		/* manual toggle */
+		if (pressed & PAD_BUTTON_X)
+		{
+			if(manual)
+				boxwhite = !boxwhite;
+			else
+			{
+				levelsel++;
+				if(levelsel >= HVR_NUM_LEVELS)
+					levelsel = 0;
+				sprintf(msg, "Box level: %s", levelnames[levelsel]);
+				text = 60;
+			}
+		}
+
+		/* hide or show the status line */
+		if (pressed & PAD_BUTTON_Y)
+		{
+			showinfo = !showinfo;
+			text = 0;
+			msg[0] = '\0';
+		}
+	}
+
+	FreeImage(&box);
+	FreeImage(&line);
+	FreeImage(&back);
+	return;
+}
+
 #define	NUM_CONV	5
 void DrawConvergence()
 {

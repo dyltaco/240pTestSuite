@@ -126,6 +126,12 @@ char *hcfr_menu_txt[] = {
 "             HCFR STANDARD SELECTOR\n\nThis menu shows the #CHCFR software#C profiles.\n\n- #YREC 601 (NTSC)#Y is recommended for #CNTSC CRT#C\n    users.\n- #YPAL/SECAM#Y is recommended for #CPAL CRT#C users.\n- #YREC 709#Y is recommended for #CHD#C and #CUHD/4K#C\n    in #CSDR#C flat panel TV users.\n- #YsRGB#Y is recommended for #CPC VGA#C and up #CCRT\n     monitors#C. \n\nFor #Cwestern regions#C of any color space use #YD65#Y,\nand #YD93#Y is for #CJapanese SDTVs#C that support it.\n\nAccess detailed #Yhelp#Y within the test with #GSTART#G.	",
 NULL
 };
+char *hvreg_txt[] = { 
+"             HV REGULATION (1/3)\n\nA thin white frame stays on screen as a fixed\nreference while the box inside it alternates\nbetween black and white.\n\nWhen the box turns white, beam current jumps. A\nCRT with weak high voltage or deflection\nregulation will change size (\"breathe\"), shift,\nlose focus or wobble. Watch the frame: on a well\nregulated display it should not move at all.\n\nThe frame starts 5% in from each edge, which is\ninside the overscan of most CRTs. If a side is\nstill hidden, use #GLeft#G and #GRight#G to change it.\n                                   #C(cont...)#C",
+"             HV REGULATION (2/3)\n\n#G$R/$L:#G  Box size, as a percentage of the area\n        inside the frame: full, 95 (default),\n        75, 50, 25 or 10%\n#GUp/Down:#G Flash rate  #GLeft/Right:#G Frame inset\n#G$A:#G    Switch between automatic flashing and\n        manual mode\n#G$X:#G    Manual mode: toggle the box black/white\n        Automatic mode: change the box level\n        (100, 75, 50, 25%)\n#G$Y:#G    Hide or show the status line\n\nLarger boxes are harder loads. Smaller boxes\nshow the effect of a partly bright screen.\n                                   #C(cont...)#C",
+"             HV REGULATION (3/3)\n\nThings to look for when the box turns white:\n\n- The frame grows, shrinks or bows: poor high\n  voltage or deflection regulation.\n- The frame or box edges blur: focus voltage\n  sags with the high voltage.\n- Colored fringes appear: convergence moves.\n- The frame keeps moving for a moment after each\n  change: slow regulation recovery.\n\n#YSome breathing is normal on consumer sets.#Y\nCompare against a known good display.\n",
+NULL
+};
 char *ire100_txt[] = { 
 "                   100 IRE(1/2)\n\nAn IRE is a unit used in the measurement of\ncomposite video signals. Its name is derived from\nthe initials of the #YInstitute of Radio Engineers#Y.\n\nA value of 100 IRE was originally defined to be\nthe range from black to white in a video signal.\n\nA value of 0 IRE corresponds to the zero voltage\nvalue during the blanking period. The sync pulse\nis normally 40 IRE below the zero value, so, peak\nto peak, an all white signal should be equal to\n140 IRE.\n\n                                     #C(cont...)#C",
 "                   100 IRE(2/2)\n\nThe reason IRE is a relative measurement (percent)\nis because a video signal may be any amplitude.\n\nThis unit is used in the #YITU-R BT.470#Y which\ndefines PAL, NTSC and SECAM\n\nYou can press $R and $L buttons to advance in 10 IRE\nsteps in the selected range.\n\nWith button $A you can toggle the range between\n#C[0-100]#C and #C[100-140]#C IRE.",
@@ -230,7 +236,7 @@ char *white_txt[] = {
 NULL
 };
 
-#define	HELPCOUNT	40
+#define	HELPCOUNT	41
 char **HelpArray[HELPCOUNT] = {
 	SMPTEColor_txt,
 	alt240p_txt,
@@ -252,6 +258,7 @@ char **HelpArray[HELPCOUNT] = {
 	gridscroll_txt,
 	hcfr_txt,
 	hcfr_menu_txt,
+	hvreg_txt,
 	ire100_txt,
 	mdfourier_txt,
 	mdfourier_wii_txt,

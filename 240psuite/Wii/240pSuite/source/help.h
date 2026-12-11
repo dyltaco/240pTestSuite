@@ -55,6 +55,7 @@
 #define OPTIONSGCHELP	optionsgc_txt
 #define DIAGONALHELP	diagonal_txt
 #define CONVHELP		convergence_txt
+#define HVREGHELP		hvreg_txt
 #define MEMORYHELP		memory_txt
 #define HCFRHELP		hcfr_txt
 #define HCFR_MENUHELP	hcfr_menu_txt
@@ -104,6 +105,7 @@ extern char *stripes_txt[];
 extern char *timereflex_txt[];
 extern char *vmode_txt[];
 extern char *white_txt[];
+extern char *hvreg_txt[];
 
 /* paste to here */
 

@@ -341,6 +341,7 @@ void GeometryPatternsMenu(ImagePtr title, ImagePtr sd)
 		DrawStringS(x, y, r, sel == c ? 0 : g,	sel == c ? 0 : b, "Grid"); y += fh; c++;
 		DrawStringS(x, y, r, sel == c ? 0 : g,	sel == c ? 0 : b, "Overscan"); y += fh; c++;	
 		DrawStringS(x, y, r, sel == c ? 0 : g,	sel == c ? 0 : b, "Convergence"); y += fh; c++;	
+		DrawStringS(x, y, r, sel == c ? 0 : g,	sel == c ? 0 : b, "HV Regulation"); y += fh; c++;
 		y += fh; 
 		DrawStringS(x, y, r-0x40, sel == c ? 0 : g, sel == c ? 0 : b, "Back to Main Menu"); y += fh; 
 
@@ -389,6 +390,9 @@ void GeometryPatternsMenu(ImagePtr title, ImagePtr sd)
 					DrawConvergence();
 					break;
 				case 5:
+					DrawHVRegulation();
+					break;
+				case 6:
 					close = 1;
 					break;
 			}

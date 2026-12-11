@@ -1,0 +1,60 @@
+name: Wii build (libogc2)
+
+on:
+  push:
+    paths:
+      - '240psuite/Wii/**'
+      - '.github/workflows/wii-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build-wii:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          echo "DEVKITPRO=$DEVKITPRO DEVKITPPC=$DEVKITPPC"
+          $DEVKITPPC/bin/powerpc-eabi-gcc --version | head -1
+          dkp-pacman -Q | sort
+
+      - name: Add the libogc2 package repository
+        run: |
+          dkp-pacman-key --recv-keys C8A2759C315CFBC3429CC2E422B803BA8AA3D7CE --keyserver keyserver.ubuntu.com
+          dkp-pacman-key --lsign-key C8A2759C315CFBC3429CC2E422B803BA8AA3D7CE
+          printf '\n[libogc2-devkitpro]\nServer = https://packages.extremscorner.org/devkitpro/linux/$arch\n' >> /opt/devkitpro/pacman/etc/pacman.conf
+
+      - name: Install libogc2 and libraries
+        # --ask=4 lets pacman replace the stock libogc packages that conflict with libogc2
+        run: |
+          dkp-pacman -Sy --noconfirm --ask=4 --needed \
+            libogc2-git libogc2-libfat-git libogc2-dkp-toolchain-vars \
+            gamecube-tools-git ppc-mxml ppc-zlib
+          ls $DEVKITPRO/libogc2
+
+      - name: Build host tools
+        working-directory: 240psuite/Wii/240pSuite/tools
+        run: |
+          command -v gcc || (apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev zlib1g-dev)
+          gcc -O2 -o cfile cfile.c -lz
+
+      - name: Build Wii .dol
+        working-directory: 240psuite/Wii/240pSuite
+        run: make -f Makefile.wii 2>&1 | tee build.log
+
+      - name: Collect warnings from the HV Regulation code
+        working-directory: 240psuite/Wii/240pSuite
+        run: |
+          grep -nE "warning|error" build.log | tee warnings.txt || true
+          ls -la *.dol
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 240pSuite-wii
+          path: |
+            240psuite/Wii/240pSuite/*.dol
+            240psuite/Wii/240pSuite/build.log
+            240psuite/Wii/240pSuite/warnings.txt
