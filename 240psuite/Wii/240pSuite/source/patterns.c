@@ -1440,22 +1440,45 @@ void DrawOverscan()
  * high voltage or deflection regulation will visibly change size
  * ("breathe"), shift, lose focus or wobble when the interior goes white.
  */
-#define HVR_NUM_SIZES	6
 #define HVR_MAX_INSET	20
 #define HVR_NUM_RATES	6
 #define HVR_NUM_LEVELS	4
 
+/* L/R cycle through these layouts */
+#define HVR_BOX			0	/* centered box, value is % of the frame interior (100 = full with gap) */
+#define HVR_BAND		1	/* full width band, 33% high, value is position: 0 top, 1 center, 2 bottom */
+#define HVR_INVBAND		2	/* full interior box with a dark centered band */
+
+#define HVR_BAND_PCT	33
+#define HVR_NUM_LAYOUTS	10
+
+typedef struct hvr_layout {
+	int		kind;
+	int		value;
+	char	*name;
+} hvr_layout;
+
 void DrawHVRegulation()
 {
 	int			done = 0, text = 0, oldvmode = -1, showinfo = 1;
-	int			sizesel = 1, ratesel = 2, levelsel = 0;
+	int			layoutsel = 1, ratesel = 2, levelsel = 0;
 	int			inset = 5, manual = 0, boxwhite = 0, framecount = 0;
-	int			sizes[HVR_NUM_SIZES] = { 100, 95, 75, 50, 25, 10 };
+	hvr_layout	layouts[HVR_NUM_LAYOUTS] = {
+					{ HVR_BOX, 100, "Full" },
+					{ HVR_BOX, 95, "Box 95%" },
+					{ HVR_BAND, 1, "Band center" },
+					{ HVR_BAND, 0, "Band top" },
+					{ HVR_BAND, 2, "Band bottom" },
+					{ HVR_INVBAND, 1, "Inverse band" },
+					{ HVR_BOX, 75, "Box 75%" },
+					{ HVR_BOX, 50, "Box 50%" },
+					{ HVR_BOX, 25, "Box 25%" },
+					{ HVR_BOX, 10, "Box 10%" } };
 	int			rates[HVR_NUM_RATES] = { 120, 60, 30, 15, 8, 4 };
 	int			levels[HVR_NUM_LEVELS] = { 0xff, 0xbf, 0x80, 0x40 };
 	char		*levelnames[HVR_NUM_LEVELS] = { "100%", "75%", "50%", "25%" };
 	u32			pressed;
-	ImagePtr	back, line, box;
+	ImagePtr	back, line, box, band;
 	char		msg[100], ratename[20];
 
 	back = LoadImage(WHITEIMG, 1);
@@ -1474,14 +1497,24 @@ void DrawHVRegulation()
 		FreeImage(&back);
 		return;
 	}
+	band = LoadImage(WHITEIMG, 1);
+	if(!band)
+	{
+		FreeImage(&box);
+		FreeImage(&line);
+		FreeImage(&back);
+		return;
+	}
 
 	SetTextureColor(back, 0x00, 0x00, 0x00);
 	SetTextureColor(line, 0xff, 0xff, 0xff);
+	SetTextureColor(band, 0x00, 0x00, 0x00);
 
 	msg[0] = '\0';
 	while(!done && !EndProgram)
 	{
-		int		fx, fy, fw, fh2, iw, ih, bw, bh;
+		int		fx, fy, fw, fh2, iw, ih, bw, bh, gap;
+		int		kind, value, bandy = 0, bandh = 0, ticks = 0;
 
 		if(oldvmode != vmode)
 		{
@@ -1490,6 +1523,9 @@ void DrawHVRegulation()
 			back->h = dH;
 			oldvmode = vmode;
 		}
+
+		kind = layouts[layoutsel].kind;
+		value = layouts[layoutsel].value;
 
 		/* reference frame, inset by a percentage of each axis so it */
 		/* lands in the same place in every video mode */
@@ -1502,32 +1538,68 @@ void DrawHVRegulation()
 		iw = fw - 2;
 		ih = fh2 - 2;
 
-		if(sizes[sizesel] == 100)
-		{
-			/* full: leave a small black gap so the frame stays visible */
-			int gap = dH > 300 ? 4 : 2;
+		/* small black gap that keeps the frame visible next to white */
+		gap = dH > 300 ? 4 : 2;
 
-			bw = iw - 2*gap;
-			bh = ih - 2*gap;
-		}
-		else
+		if(kind == HVR_BOX && value != 100)
 		{
-			bw = (iw*sizes[sizesel])/100;
-			bh = (ih*sizes[sizesel])/100;
+			bw = (iw*value)/100;
+			bh = (ih*value)/100;
 			/* same parity as the interior so margins are symmetric */
 			if((iw - bw) & 1)
 				bw--;
 			if((ih - bh) & 1)
 				bh--;
+			if(bw < 2)
+				bw = 2;
+			if(bh < 2)
+				bh = 2;
+			box->w = bw;
+			box->h = bh;
+			box->x = fx + 1 + (iw - bw)/2;
+			box->y = fy + 1 + (ih - bh)/2;
 		}
-		if(bw < 2)
-			bw = 2;
-		if(bh < 2)
-			bh = 2;
-		box->w = bw;
-		box->h = bh;
-		box->x = fx + 1 + (iw - bw)/2;
-		box->y = fy + 1 + (ih - bh)/2;
+		else
+		{
+			/* full width inside the gap */
+			bw = iw - 2*gap;
+			bh = ih - 2*gap;
+			box->x = fx + 1 + gap;
+			box->y = fy + 1 + gap;
+			box->w = bw;
+
+			if(kind == HVR_BOX)
+				box->h = bh;
+			else
+			{
+				/* band is 33% of the interior height */
+				bandh = (ih*HVR_BAND_PCT)/100;
+				if((ih - bandh) & 1)
+					bandh--;
+				if(value == 0)
+					bandy = fy + 1 + gap;
+				else if(value == 2)
+					bandy = fy + 1 + ih - gap - bandh;
+				else
+					bandy = fy + 1 + (ih - bandh)/2;
+				ticks = 1;
+
+				if(kind == HVR_BAND)
+				{
+					box->y = bandy;
+					box->h = bandh;
+				}
+				else
+				{
+					/* inverse: full box, dark band drawn over it */
+					box->h = bh;
+					band->x = box->x;
+					band->y = bandy;
+					band->w = bw;
+					band->h = bandh;
+				}
+			}
+		}
 
 		/* full cycle is white + black, field rate depends on the video mode */
 		sprintf(ratename, "%.2g Hz", (IsPAL ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
@@ -1551,6 +1623,8 @@ void DrawHVRegulation()
 
 		DrawImage(back);
 		DrawImage(box);
+		if(kind == HVR_INVBAND)
+			DrawImage(band);
 
 		/* top */
 		line->x = fx; line->y = fy; line->w = fw; line->h = 1;
@@ -1565,6 +1639,29 @@ void DrawHVRegulation()
 		line->x = fx + fw - 1; line->y = fy; line->w = 1; line->h = fh2;
 		DrawImage(line);
 
+		/* tick marks outside the frame at the band's top and bottom lines */
+		if(ticks)
+		{
+			int tl = dH > 300 ? 8 : 4;
+
+			if(tl > fx)
+				tl = fx;
+			if(tl > 0)
+			{
+				line->w = tl;
+				line->h = 1;
+
+				line->x = fx - tl; line->y = bandy;
+				DrawImage(line);
+				line->x = fx - tl; line->y = bandy + bandh - 1;
+				DrawImage(line);
+				line->x = fx + fw; line->y = bandy;
+				DrawImage(line);
+				line->x = fx + fw; line->y = bandy + bandh - 1;
+				DrawImage(line);
+			}
+		}
+
 		if(text && msg[0] != '\0')
 		{
 			DrawStringB(fx + 10, fy + 10, 0xff, 0xff, 0x00, msg);
@@ -1572,7 +1669,7 @@ void DrawHVRegulation()
 		}
 		else if(showinfo)
 		{
-			sprintf(msg, "Box %d%% %s %s %s", sizes[sizesel],
+			sprintf(msg, "%s %s %s %s", layouts[layoutsel].name,
 				manual ? "Manual" : ratename,
 				levelnames[levelsel], boxwhite ? "[W]" : "[B]");
 			DrawStringB(fx + 10, fy + 10, 0xff, 0xff, 0x00, msg);
@@ -1594,22 +1691,22 @@ void DrawHVRegulation()
 			HelpData = HVREGHELP;
 		}
 
-		/* box size */
+		/* layout */
 		if (pressed & PAD_TRIGGER_R)
 		{
-			sizesel++;
-			if(sizesel >= HVR_NUM_SIZES)
-				sizesel = 0;
-			sprintf(msg, "Box size: %d%%", sizes[sizesel]);
+			layoutsel++;
+			if(layoutsel >= HVR_NUM_LAYOUTS)
+				layoutsel = 0;
+			sprintf(msg, "Layout: %s", layouts[layoutsel].name);
 			text = 60;
 		}
 
 		if (pressed & PAD_TRIGGER_L)
 		{
-			sizesel--;
-			if(sizesel < 0)
-				sizesel = HVR_NUM_SIZES - 1;
-			sprintf(msg, "Box size: %d%%", sizes[sizesel]);
+			layoutsel--;
+			if(layoutsel < 0)
+				layoutsel = HVR_NUM_LAYOUTS - 1;
+			sprintf(msg, "Layout: %s", layouts[layoutsel].name);
 			text = 60;
 		}
 
@@ -1692,6 +1789,7 @@ void DrawHVRegulation()
 		}
 	}
 
+	FreeImage(&band);
 	FreeImage(&box);
 	FreeImage(&line);
 	FreeImage(&back);
