@@ -1,0 +1,94 @@
+       HV REGULATION (1/4)
+
+A thin white frame stays on
+screen as a fixed reference while
+the shape inside it alternates
+between black and white.
+
+When it turns white, beam current
+jumps. A CRT with weak high
+voltage or deflection regulation
+will change size ("breathe"),
+shift, lose focus or wobble.
+
+Watch the frame: on a well
+regulated display it should not
+move at all.
+
+The frame starts 5% in from each
+edge, inside the overscan of most
+CRTs. If a side is still hidden,
+use #GLeft#G and #GRight#G on the
+d-pad to change it.
+
+                     #C(cont...)#C
+       HV REGULATION (2/4)
+
+#GL#G and #GR#G change the layout:
+Full, Box 95% (default), Band
+center, Band top, Band bottom,
+Inverse band, and Box 75, 50, 25
+and 10%.
+
+Box sizes are a percentage of the
+area inside the frame. Larger
+boxes are harder loads.
+
+#GUp#G and #GDown#G change the flash
+rate.
+#GA#G switches between automatic
+flashing and manual mode.
+#GZ#G toggles black and white in
+manual mode, and changes the
+white level (100, 75, 50, 25%) in
+automatic mode.
+
+#GCD#G hides or shows the status
+line.
+                     #C(cont...)#C
+       HV REGULATION (3/4)
+
+The band layouts flash a full
+width band, 33% of the frame
+height, at the top, center or
+bottom.
+
+Only the lines inside the band
+carry heavy beam current, so the
+frame lines next to it may bulge
+or kink while the dark parts
+above and below stay straight.
+
+Small ticks outside the frame
+mark the band's top and bottom
+lines, so you can see whether the
+distortion stays inside the band.
+
+Inverse band is the opposite
+case: everything inside the frame
+flashes white except a dark band
+in the center.
+
+                     #C(cont...)#C
+       HV REGULATION (4/4)
+
+Things to look for when the shape
+turns white:
+
+- The frame grows, shrinks or
+  bows: poor high voltage or
+  deflection regulation.
+- The frame or edges blur: focus
+  voltage sags with the high
+  voltage.
+- Colored fringes appear:
+  convergence moves.
+- The frame keeps moving for a
+  moment after each change: slow
+  regulation recovery.
+
+For small changes use manual mode
+and a camera on a tripod, and
+compare black and white photos.
+
+#YSome breathing is normal on TVs.#Y
