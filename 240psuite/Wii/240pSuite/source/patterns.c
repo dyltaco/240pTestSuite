@@ -1441,7 +1441,7 @@ void DrawOverscan()
  * ("breathe"), shift, lose focus or wobble when the interior goes white.
  */
 #define HVR_MAX_INSET	20
-#define HVR_NUM_RATES	6
+#define HVR_NUM_RATES	5
 #define HVR_NUM_LEVELS	4
 
 /* L/R cycle through these layouts */
@@ -1474,7 +1474,7 @@ void DrawHVRegulation()
 					{ HVR_BOX, 50, "Box 50%" },
 					{ HVR_BOX, 25, "Box 25%" },
 					{ HVR_BOX, 10, "Box 10%" } };
-	int			rates[HVR_NUM_RATES] = { 120, 60, 30, 15, 8, 4 };
+	int			rates[HVR_NUM_RATES] = { 120, 60, 30, 15, 8 };
 	int			levels[HVR_NUM_LEVELS] = { 0xff, 0xbf, 0x80, 0x40 };
 	char		*levelnames[HVR_NUM_LEVELS] = { "100%", "75%", "50%", "25%" };
 	u32			pressed;
