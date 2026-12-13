@@ -1,0 +1,71 @@
+name: Wii release
+
+on:
+  push:
+    tags:
+      - 'wii-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-wii:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc:latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Add the libogc2 package repository
+        run: |
+          dkp-pacman-key --recv-keys C8A2759C315CFBC3429CC2E422B803BA8AA3D7CE --keyserver keyserver.ubuntu.com
+          dkp-pacman-key --lsign-key C8A2759C315CFBC3429CC2E422B803BA8AA3D7CE
+          printf '\n[libogc2-devkitpro]\nServer = https://packages.extremscorner.org/devkitpro/linux/$arch\n' >> /opt/devkitpro/pacman/etc/pacman.conf
+
+      - name: Install libogc2 and libraries
+        run: |
+          dkp-pacman -Sy --noconfirm --ask=4 --needed \
+            libogc2-git libogc2-libfat-git libogc2-dkp-toolchain-vars \
+            gamecube-tools-git ppc-mxml ppc-zlib
+
+      - name: Build host tools
+        working-directory: 240psuite/Wii/240pSuite/tools
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev zlib1g-dev zip curl ca-certificates
+          gcc -O2 -o cfile cfile.c -lz
+
+      - name: Build Wii .dol
+        working-directory: 240psuite/Wii/240pSuite
+        shell: bash
+        run: |
+          set -o pipefail
+          make -f Makefile.wii 2>&1 | tee build.log
+          ls -la 240pSuite_wii.dol
+
+      - name: Package for the Homebrew Channel
+        working-directory: 240psuite/Wii/240pSuite
+        shell: bash
+        run: |
+          VER="${GITHUB_REF_NAME#wii-v}"
+          VER_UP=$(echo "$VER" | tr 'a-z' 'A-Z')
+          mkdir -p pkg/apps/240pSuite-HVR
+          cp 240pSuite_wii.dol pkg/apps/240pSuite-HVR/boot.dol
+          cp release/meta.xml release/icon.png pkg/apps/240pSuite-HVR/
+          (cd pkg && zip -qr "../240pSuite-Wii-${VER_UP}.zip" apps)
+          cp 240pSuite_wii.dol "240pSuite-Wii-${VER_UP}.dol"
+          echo "VER_UP=$VER_UP" >> "$GITHUB_ENV"
+          ls -la *.zip *.dol
+
+      - name: Create GitHub release
+        working-directory: 240psuite/Wii/240pSuite
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get install -y --no-install-recommends gh >/dev/null 2>&1 || true
+          command -v gh || (curl -fsSL https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_linux_amd64.tar.gz | tar xz -C /tmp && cp /tmp/gh_*/bin/gh /usr/local/bin/)
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "240p Test Suite Wii ${VER_UP} (unofficial HV Regulation build)" \
+            --notes-file "$GITHUB_WORKSPACE/.github/release-notes/${GITHUB_REF_NAME}.md" \
+            "240pSuite-Wii-${VER_UP}.zip" "240pSuite-Wii-${VER_UP}.dol"

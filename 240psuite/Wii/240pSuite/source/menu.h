@@ -20,9 +20,9 @@
  */
  
 #ifdef WII_VERSION
-#define VERSION_NUMBER "Wii GX Ver. 1.20"
+#define VERSION_NUMBER "Wii GX Ver. 1.20+HVR1"
 #else
-#define VERSION_NUMBER "GC GX Ver. 1.20"
+#define VERSION_NUMBER "GC GX Ver. 1.20+HVR1"
 #endif
 
 #define VERSION_DATE "01/04/2026"
