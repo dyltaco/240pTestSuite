@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'wii-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, e.g. wii-v1.20-hvr1 (needs a matching file in .github/release-notes/)'
+        required: true
 
 permissions:
   contents: write
@@ -12,6 +17,8 @@ jobs:
   release-wii:
     runs-on: ubuntu-latest
     container: devkitpro/devkitppc:latest
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v5
 
@@ -45,7 +52,8 @@ jobs:
         working-directory: 240psuite/Wii/240pSuite
         shell: bash
         run: |
-          VER="${GITHUB_REF_NAME#wii-v}"
+          case "$TAG" in wii-v*) ;; *) echo "Tag must start with wii-v"; exit 1;; esac
+          VER="${TAG#wii-v}"
           VER_UP=$(echo "$VER" | tr 'a-z' 'A-Z')
           mkdir -p pkg/apps/240pSuite-HVR
           cp 240pSuite_wii.dol pkg/apps/240pSuite-HVR/boot.dol
@@ -64,8 +72,14 @@ jobs:
           apt-get install -y --no-install-recommends gh >/dev/null 2>&1 || true
           command -v gh || (curl -fsSL https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_linux_amd64.tar.gz | tar xz -C /tmp && cp /tmp/gh_*/bin/gh /usr/local/bin/)
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          gh release create "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "240p Test Suite Wii ${VER_UP} (unofficial HV Regulation build)" \
-            --notes-file "$GITHUB_WORKSPACE/.github/release-notes/${GITHUB_REF_NAME}.md" \
-            "240pSuite-Wii-${VER_UP}.zip" "240pSuite-Wii-${VER_UP}.dol"
+          NOTES="$GITHUB_WORKSPACE/.github/release-notes/${TAG}.md"
+          TITLE="240p Test Suite Wii ${VER_UP} (unofficial HV Regulation build)"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file "$NOTES"
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              "240pSuite-Wii-${VER_UP}.zip" "240pSuite-Wii-${VER_UP}.dol"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$TITLE" --notes-file "$NOTES" \
+              "240pSuite-Wii-${VER_UP}.zip" "240pSuite-Wii-${VER_UP}.dol"
+          fi
