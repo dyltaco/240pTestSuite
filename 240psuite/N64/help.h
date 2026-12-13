@@ -52,6 +52,7 @@ extern char *helpData;
 #define HCFRMENU  		"/help/hcfr_menu.txt"
 #define CONVERHELP		"/help/convergence.txt"
 #define OVERSCANHELP	"/help/overscan.txt"
+#define HVREGHELP		"/help/hvreg.txt"
 #define GRIDHELP		"/help/grid.txt"
 #define BACKLITHELP		"/help/backlit.txt"
 #define VIDEOHELP		"/help/vmode.txt"

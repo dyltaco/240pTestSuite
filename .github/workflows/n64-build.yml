@@ -1,0 +1,59 @@
+name: N64 build (libdragon preview)
+
+on:
+  push:
+    paths:
+      - '240psuite/N64/**'
+      - '.github/workflows/n64-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build-n64:
+    runs-on: ubuntu-latest
+    container: ghcr.io/dragonminded/libdragon:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Toolchain info
+        run: |
+          echo "N64_INST=$N64_INST"
+          $N64_INST/bin/mips64-elf-gcc --version | head -1
+
+      - name: Build and install libdragon (preview branch)
+        run: |
+          git clone --depth 1 -b preview https://github.com/DragonMinded/libdragon.git /tmp/libdragon
+          cd /tmp/libdragon
+          echo "libdragon preview: $(git rev-parse --short HEAD)"
+          ./build.sh --no-examples
+
+      - name: Build Tiny3D (main branch)
+        working-directory: 240psuite/N64
+        run: |
+          git clone --depth 1 https://github.com/HailToDodongo/tiny3d.git tiny3d
+          echo "tiny3d: $(git -C tiny3d rev-parse --short HEAD)"
+          make -C tiny3d
+          make -C tiny3d/tools/gltf_importer
+
+      - name: Build N64 ROM
+        working-directory: 240psuite/N64
+        run: |
+          set -o pipefail
+          make all 2>&1 | tee build.log
+
+      - name: Collect warnings
+        working-directory: 240psuite/N64
+        run: |
+          grep -nE "warning|error" build.log | tee warnings.txt || true
+          ls -la *.z64
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: 240pSuite-n64
+          path: |
+            240psuite/N64/*.z64
+            240psuite/N64/build.log
+            240psuite/N64/warnings.txt

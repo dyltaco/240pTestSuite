@@ -38,5 +38,6 @@ void drawMonoscope();
 void drawGrid();
 void drawOverscan();
 void drawConvergence();
+void drawHVRegulation();
 
 #endif

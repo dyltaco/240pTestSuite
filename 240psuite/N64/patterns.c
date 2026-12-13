@@ -930,6 +930,285 @@ void drawHCFR() {
 	changeTo16BitDepthOnVBlank();
 }
 
+/*
+ * High Voltage Regulation
+ * A thin white reference frame stays on screen at all times while the
+ * shape inside it alternates between black and white. A CRT with poor
+ * high voltage or deflection regulation will visibly change size
+ * ("breathe"), shift, lose focus or wobble when the shape goes white.
+ */
+#define HVR_MAX_INSET	20
+#define HVR_NUM_RATES	5
+#define HVR_NUM_LEVELS	4
+
+/* L and R cycle through these layouts */
+#define HVR_BOX			0	/* centered box, value is % of the frame interior (100 = full with gap) */
+#define HVR_BAND		1	/* full width band, 33% high, value is position: 0 top, 1 center, 2 bottom */
+#define HVR_INVBAND		2	/* full interior box with a dark centered band */
+
+#define HVR_BAND_PCT	33
+#define HVR_NUM_LAYOUTS	10
+
+typedef struct hvr_layout {
+	int		kind;
+	int		value;
+	char	*name;
+} hvr_layout;
+
+/* rectangle from position and size, rdpqDrawRectangle takes corners */
+static void hvrFill(int x, int y, int w, int h, int r, int g, int b) {
+	if(w <= 0 || h <= 0)
+		return;
+	rdpqDrawRectangle(x, y, x + w, y + h, r, g, b);
+}
+
+void drawHVRegulation() {
+	int			done = 0, text = 0, showinfo = 1;
+	int			layoutsel = 1, ratesel = 2, levelsel = 0;
+	int			inset = 5, manual = 0, boxwhite = 0, framecount = 0;
+	hvr_layout	layouts[HVR_NUM_LAYOUTS] = {
+					{ HVR_BOX, 100, "Full" },
+					{ HVR_BOX, 95, "Box 95%" },
+					{ HVR_BAND, 1, "Band center" },
+					{ HVR_BAND, 0, "Band top" },
+					{ HVR_BAND, 2, "Band bottom" },
+					{ HVR_INVBAND, 1, "Inverse band" },
+					{ HVR_BOX, 75, "Box 75%" },
+					{ HVR_BOX, 50, "Box 50%" },
+					{ HVR_BOX, 25, "Box 25%" },
+					{ HVR_BOX, 10, "Box 10%" } };
+	int			rates[HVR_NUM_RATES] = { 120, 60, 30, 15, 8 };
+	int			levels[HVR_NUM_LEVELS] = { IRE_100, 0xbf, 0x80, 0x40 };
+	char		*levelnames[HVR_NUM_LEVELS] = { "100%", "75%", "50%", "25%" };
+	char		msg[100], ratename[20];
+	joypad_buttons_t keys;
+
+	msg[0] = '\0';
+	while(!done) {
+		int		width, height, fx, fy, fw, fh2, iw, ih, gap;
+		int		bx, by, bw, bh, kind, value, level;
+		int		bandy = 0, bandh = 0, ticks = 0, texty;
+
+		/* draw at the real output resolution in every video mode */
+		width = getHardWidth();
+		height = getHardHeight();
+
+		kind = layouts[layoutsel].kind;
+		value = layouts[layoutsel].value;
+
+		/* reference frame, inset by a percentage of each axis so it */
+		/* lands in the same place in every video mode */
+		fx = (width*inset)/100;
+		fy = (height*inset)/100;
+		fw = width - 2*fx;
+		fh2 = height - 2*fy;
+
+		/* interior area inside the 1 pixel frame lines */
+		iw = fw - 2;
+		ih = fh2 - 2;
+
+		/* small black gap that keeps the frame visible next to white */
+		gap = height > 300 ? 4 : 2;
+
+		if(kind == HVR_BOX && value != 100) {
+			bw = (iw*value)/100;
+			bh = (ih*value)/100;
+			/* same parity as the interior so margins are symmetric */
+			if((iw - bw) & 1)
+				bw--;
+			if((ih - bh) & 1)
+				bh--;
+			if(bw < 2)
+				bw = 2;
+			if(bh < 2)
+				bh = 2;
+			bx = fx + 1 + (iw - bw)/2;
+			by = fy + 1 + (ih - bh)/2;
+		} else {
+			/* full width inside the gap */
+			bw = iw - 2*gap;
+			bh = ih - 2*gap;
+			bx = fx + 1 + gap;
+			by = fy + 1 + gap;
+
+			if(kind != HVR_BOX) {
+				/* band is 33% of the interior height */
+				bandh = (ih*HVR_BAND_PCT)/100;
+				if((ih - bandh) & 1)
+					bandh--;
+				if(value == 0)
+					bandy = fy + 1 + gap;
+				else if(value == 2)
+					bandy = fy + 1 + ih - gap - bandh;
+				else
+					bandy = fy + 1 + (ih - bandh)/2;
+				ticks = 1;
+
+				if(kind == HVR_BAND) {
+					by = bandy;
+					bh = bandh;
+				}
+			}
+		}
+
+		/* full cycle is white + black */
+		sprintf(ratename, "%.2g Hz", (is50Hz() ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
+
+		if(!manual) {
+			framecount++;
+			if(framecount >= rates[ratesel]) {
+				framecount = 0;
+				boxwhite = !boxwhite;
+			}
+		}
+
+		level = boxwhite ? levels[levelsel] : 0;
+
+		getDisplay();
+
+		rdpqStart();
+		frameEnableUpscaler(0);
+
+		/* background */
+		hvrFill(0, 0, width, height, 0, 0, 0);
+
+		/* flashing shape */
+		hvrFill(bx, by, bw, bh, level, level, level);
+		if(kind == HVR_INVBAND)
+			hvrFill(bx, bandy, bw, bandh, 0, 0, 0);
+
+		/* reference frame: top, bottom, left, right */
+		hvrFill(fx, fy, fw, 1, 0xff, 0xff, 0xff);
+		hvrFill(fx, fy + fh2 - 1, fw, 1, 0xff, 0xff, 0xff);
+		hvrFill(fx, fy, 1, fh2, 0xff, 0xff, 0xff);
+		hvrFill(fx + fw - 1, fy, 1, fh2, 0xff, 0xff, 0xff);
+
+		/* tick marks outside the frame at the band's top and bottom lines */
+		if(ticks) {
+			int tl = height > 300 ? 8 : 4;
+
+			if(tl > fx)
+				tl = fx;
+			if(tl > 0) {
+				hvrFill(fx - tl, bandy, tl, 1, 0xff, 0xff, 0xff);
+				hvrFill(fx - tl, bandy + bandh - 1, tl, 1, 0xff, 0xff, 0xff);
+				hvrFill(fx + fw, bandy, tl, 1, 0xff, 0xff, 0xff);
+				hvrFill(fx + fw, bandy + bandh - 1, tl, 1, 0xff, 0xff, 0xff);
+			}
+		}
+		rdpqEnd();
+
+		/* text is offset in 288, place it inside the frame */
+		texty = fy + 10 - (enablePAL288 ? OFFSET_288P : 0);
+		if(text && msg[0] != '\0') {
+			drawStringB(fx + 10, texty, 0xff, 0xff, 0x00, msg);
+			text--;
+		} else if(showinfo) {
+			sprintf(msg, "%s %s %s %s", layouts[layoutsel].name,
+				manual ? "Manual" : ratename,
+				levelnames[levelsel], boxwhite ? "[W]" : "[B]");
+			drawStringB(fx + 10, texty, 0xff, 0xff, 0x00, msg);
+			msg[0] = '\0';
+		}
+
+		checkMenu(HVREGHELP, NULL);
+		waitVsync();
+
+		joypad_poll();
+		keys = controllerButtonsDown();
+
+		checkStart(keys);
+
+		if(keys.b)
+			done = 1;
+
+		/* layout */
+		if(keys.r) {
+			layoutsel++;
+			if(layoutsel >= HVR_NUM_LAYOUTS)
+				layoutsel = 0;
+			sprintf(msg, "Layout: %s", layouts[layoutsel].name);
+			text = 60;
+		}
+
+		if(keys.l) {
+			layoutsel--;
+			if(layoutsel < 0)
+				layoutsel = HVR_NUM_LAYOUTS - 1;
+			sprintf(msg, "Layout: %s", layouts[layoutsel].name);
+			text = 60;
+		}
+
+		/* flash rate */
+		if(keys.d_up) {
+			if(ratesel < HVR_NUM_RATES - 1)
+				ratesel++;
+			framecount = 0;
+			sprintf(ratename, "%.2g Hz", (is50Hz() ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
+			sprintf(msg, "Flash rate: %s", ratename);
+			text = 60;
+		}
+
+		if(keys.d_down) {
+			if(ratesel > 0)
+				ratesel--;
+			framecount = 0;
+			sprintf(ratename, "%.2g Hz", (is50Hz() ? 50.0f : 60.0f)/(2.0f*rates[ratesel]));
+			sprintf(msg, "Flash rate: %s", ratename);
+			text = 60;
+		}
+
+		/* frame inset in 1% steps, default 5% to clear typical overscan */
+		if(keys.d_right) {
+			if(inset < HVR_MAX_INSET)
+				inset++;
+			sprintf(msg, "Frame inset: %d%%", inset);
+			text = 60;
+		}
+
+		if(keys.d_left) {
+			if(inset > 0)
+				inset--;
+			sprintf(msg, "Frame inset: %d%%", inset);
+			text = 60;
+		}
+
+		/* automatic flashing / manual toggle */
+		if(keys.a) {
+			if(!manual) {
+				manual = 1;
+				sprintf(msg, "Manual: press Z to toggle");
+			} else {
+				manual = 0;
+				framecount = 0;
+				sprintf(msg, "Automatic flashing");
+			}
+			text = 60;
+		}
+
+		/* Z: toggle in manual mode, white level in automatic mode */
+		if(keys.z) {
+			if(manual)
+				boxwhite = !boxwhite;
+			else {
+				levelsel++;
+				if(levelsel >= HVR_NUM_LEVELS)
+					levelsel = 0;
+				sprintf(msg, "White level: %s", levelnames[levelsel]);
+				text = 60;
+			}
+		}
+
+		/* hide or show the status line */
+		if(keys.c_down) {
+			showinfo = !showinfo;
+			text = 0;
+			msg[0] = '\0';
+		}
+	}
+	setClearScreen();
+}
+
 #define	NUM_CONV	5
 void drawConvergence()
 {
