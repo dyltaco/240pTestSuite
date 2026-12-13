@@ -1,9 +1,11 @@
 name: Wii release
 
+# Publish a release named wii-v<version> (e.g. wii-v1.20-hvr1) from the
+# GitHub web page, targeting the hv-regulation branch. This workflow then
+# builds the .dol and adds the files, title and notes to that release.
 on:
-  push:
-    tags:
-      - 'wii-v*'
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -18,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     container: devkitpro/devkitppc:latest
     env:
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v5
 
