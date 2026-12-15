@@ -1,0 +1,93 @@
+name: N64 release
+
+# Publish a release named n64-v<version> (e.g. n64-v0.97rc-hvr1) from the
+# GitHub web page, targeting the n64-hv-regulation branch. This workflow then
+# builds the ROM and adds the file, title and notes to that release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, e.g. n64-v0.97rc-hvr1 (needs a matching file in .github/release-notes/)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-n64:
+    if: startsWith(github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name, 'n64-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the libdragon MIPS toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download toolchain-continuous-prerelease -R DragonMinded/libdragon -p 'gcc-toolchain-mips64-amd64.deb'
+          sudo apt-get install -y ./gcc-toolchain-mips64-amd64.deb
+          source /etc/profile.d/gcc-toolchain-mips64-env.sh
+          echo "N64_INST=$N64_INST" >> "$GITHUB_ENV"
+          sudo chown -R "$(id -u):$(id -g)" "$N64_INST"
+
+      # Same pins as n64-build.yml: the suite's video code still uses
+      # resolution_t.pal60, which libdragon preview removed on 2026-01-04.
+      - name: Build and install libdragon (preview, pinned)
+        env:
+          LIBDRAGON_SHA: 6fd2fa4b92dd3acd1e208583f2d3505e2e67612e
+        run: |
+          git init -q /tmp/libdragon
+          cd /tmp/libdragon
+          git fetch -q --depth 1 https://github.com/DragonMinded/libdragon.git "$LIBDRAGON_SHA"
+          git checkout -q FETCH_HEAD
+          ./build.sh --no-examples
+
+      - name: Build Tiny3D (pinned)
+        working-directory: 240psuite/N64
+        env:
+          TINY3D_SHA: 3942075150a6cf9b466ca43b9af3eea801d4d6ad
+        run: |
+          git init -q tiny3d
+          git -C tiny3d fetch -q --depth 1 https://github.com/HailToDodongo/tiny3d.git "$TINY3D_SHA"
+          git -C tiny3d checkout -q FETCH_HEAD
+          make -C tiny3d
+          make -C tiny3d/tools/gltf_importer
+
+      - name: Build N64 ROM
+        working-directory: 240psuite/N64
+        run: |
+          set -o pipefail
+          make all 2>&1 | tee build.log
+          ls -la output/*.z64
+
+      - name: Package
+        working-directory: 240psuite/N64
+        run: |
+          case "$TAG" in n64-v*) ;; *) echo "Tag must start with n64-v"; exit 1;; esac
+          VER="${TAG#n64-v}"
+          VER_UP=$(echo "$VER" | tr 'a-z' 'A-Z')
+          cp output/240pSuite.z64 "240pSuite-N64-${VER_UP}.z64"
+          echo "VER_UP=$VER_UP" >> "$GITHUB_ENV"
+          ls -la *.z64
+
+      - name: Create GitHub release
+        working-directory: 240psuite/N64
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="$GITHUB_WORKSPACE/.github/release-notes/${TAG}.md"
+          TITLE="240p Test Suite N64 ${VER_UP} (unofficial HV Regulation build)"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file "$NOTES"
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "240pSuite-N64-${VER_UP}.z64"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$TITLE" --notes-file "$NOTES" "240pSuite-N64-${VER_UP}.z64"
+          fi

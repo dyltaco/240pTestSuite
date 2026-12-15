@@ -29,7 +29,7 @@
 #include "help.h"
 #include "controller.h"
 
-#define VERSION_NUMBER "N64 0.97 RC"
+#define VERSION_NUMBER "N64 0.97 RC+HVR1"
 #ifndef VERSION_DATE
 #define VERSION_DATE "2026/11/29"
 #endif
