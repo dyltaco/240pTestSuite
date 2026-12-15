@@ -6,7 +6,7 @@ Download `240pSuite-Wii-1.20-HVR1.zip` and copy the `apps` folder to the root of
 
 ## The HV Regulation test
 
-Found under **Video Patterns → HV Regulation**. A 1-pixel white reference frame stays on screen 5% in from each edge, while the shape inside it flashes between black and white. On a CRT with weak high voltage or deflection regulation, the frame changes size, bows, shifts or loses focus when the shape turns white.
+Found under **Main Menu → Test Patterns → Geometry → HV Regulation**. A 1-pixel white reference frame stays on screen 5% in from each edge, while the shape inside it flashes between black and white. On a CRT with weak high voltage or deflection regulation, the frame changes size, bows, shifts or loses focus when the shape turns white.
 
 | Button | Function |
 |---|---|
